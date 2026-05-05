@@ -18,13 +18,13 @@ class ChponskiySettings(BaseSettings):
     """Base settings class, which pulls following settings from environment
     variables and validates them. See dev.env file at project root.
     """
-    project_name: str
-    project_description: str
+    project_name: str = "Chponskiy!"
+    project_description: str = "Learn Japanese by cards!"
 
-    django_debug: bool
-    django_secret_key: str
-    django_allowed_hosts: list[str]
-    django_internal_ips: list[str]
+    django_debug: bool = True
+    django_secret_key: str = "django-insecure-_pgf+sjrg!+j%z(3cafu&29t3io&vft-)kee$hogz*+-%lc2st"
+    django_allowed_hosts: list[str] = ['.localhost', '127.0.0.1', '[::1]']
+    django_internal_ips: list[str] = ['127.0.0.1']
 
 # noinspection PyArgumentList
 settings = ChponskiySettings()
