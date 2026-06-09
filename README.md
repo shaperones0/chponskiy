@@ -12,7 +12,7 @@ Cool features:
 
 Tech:
 - Backend: Python 3.12, uv, Django, SQLite / PostgreSQL.
-- Fronent: Bootstrap, PixiJS.
+- Frontend: Bootstrap, PixiJS.
 - Infra: Docker.
 
 ## Setup and Installation
