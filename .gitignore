@@ -1,5 +1,7 @@
 # Local static files
 /static/
+/chponskiy/static/built/
+/node_modules/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

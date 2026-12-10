@@ -1,3 +1,5 @@
+@use "sass:map";
+
 // --- my colorful colors ---
 $my-red: #ff808d;
 $my-yellow: #ffdf80;
@@ -10,21 +12,21 @@ $body-bg-dark: #000000;
 $border-color-dark: #888888;
 $dark-border-subtle-dark: #444444;
 
-@import "chponskiy/static/bootstrap/scss/functions";
-@import "chponskiy/static/bootstrap/scss/variables";
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
 
 // --- main colors overrides ---
 $primary: #EEEEEE;
 $secondary: #DDDDDD;
 
 // merge with existing $theme-colors map
-$theme-colors: map-merge($theme-colors, (
+$theme-colors: map.merge($theme-colors, (
     "primary": $primary,
     "secondary": $secondary
 ));
 
 // set changes
-@import "chponskiy/static/bootstrap/scss/bootstrap";
+@import "bootstrap/scss/bootstrap";
 
 // --- the rest of styling ---
 html, body, #mount, #app, #layout {

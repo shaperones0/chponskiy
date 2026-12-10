@@ -1,4 +1,11 @@
 # syntax=docker/dockerfile:1.9
+FROM node:24-bookworm-slim AS frontend-assets
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci --include=dev
+COPY frontend/ ./frontend/
+RUN npm run build
+
 FROM ubuntu:noble AS build
 
 SHELL ["sh", "-exc"]
@@ -108,6 +115,7 @@ COPY --from=build --chown=app:app /app /app
 # pip-installed above, you need to copy your application into
 # the container HERE:
 COPY . /app
+COPY --from=frontend-assets /src/chponskiy/static/built /app/chponskiy/static/built
 
 RUN ["chmod", "+x", "/app/docker-entrypoint.sh"]
 RUN ["chmod", "+rw", "/app/db.sqlite3"]

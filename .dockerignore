@@ -11,6 +11,10 @@
 docker-compose.yml
 .docker
 
+# Frontend build inputs installed or generated in the image
+node_modules/
+chponskiy/static/built/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 */__pycache__/
