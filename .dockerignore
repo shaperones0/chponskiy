@@ -69,6 +69,8 @@ coverage.xml
 
 # Django stuff:
 *.log
+db.sqlite3*
+static/
 
 # Sphinx documentation
 docs/_build/
@@ -78,6 +80,7 @@ target/
 
 # Virtual environment
 .env/
+.env.*
 .venv/
 venv/
 

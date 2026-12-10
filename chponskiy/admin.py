@@ -4,6 +4,7 @@ import csv
 from io import StringIO
 
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
 from django.urls import path
 from django.shortcuts import redirect, render
@@ -46,12 +47,15 @@ class GlossaryItemAdmin(admin.ModelAdmin):
         """Returns additional urls for this admin model - import csv in our case"""
         urls = super().get_urls()
         my_urls = [
-            path('import-csv/', self.import_csv),
+            path('import-csv/', self.admin_site.admin_view(self.import_csv)),
         ]
         return my_urls + urls
 
     def import_csv(self, request: HttpRequest):
         """Handle import CSV request from admin panel"""
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+
         if request.method == "POST":
             csv_content = request.FILES["csv_file"].read().decode("utf-8")
             reader = csv.DictReader(

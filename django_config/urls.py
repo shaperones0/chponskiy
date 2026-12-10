@@ -14,14 +14,12 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from functools import partial
-
+from django.conf import settings
 from django.contrib import admin
+from django.templatetags.static import static
 from django.urls import path, include
-from django.contrib.staticfiles.views import serve as static_serve
-from django.conf.urls.static import static
+from django.views.generic import RedirectView
 
-from django_config.settings import DEBUG, STATIC_URL, STATIC_ROOT
 from chponskiy.views import index, auth, register, profile, leaderboard
 
 urlpatterns = [
@@ -32,10 +30,9 @@ urlpatterns = [
     path('leaderboard', leaderboard, name='leaderboard'),
     path('profile', profile, name='profile'),
     path('api/', include("chponskiy.api.urls")),
-    path('favicon.ico', partial(static_serve, path='img/favicon.ico'), name='favicon'),
+    path('favicon.ico', RedirectView.as_view(url=static('img/favicon.ico')), name='favicon'),
 ]
 
-if DEBUG:
+if settings.DEBUG:
     from debug_toolbar.toolbar import debug_toolbar_urls
     urlpatterns.extend(debug_toolbar_urls())
-    urlpatterns.extend(static(STATIC_URL, document_root=STATIC_ROOT))

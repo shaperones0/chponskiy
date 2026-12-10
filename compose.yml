@@ -1,13 +1,39 @@
 services:
   backend:
-    container_name: chponskiy-backend
-    build: .
+    build:
+      context: .
+      target: backend
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in the deployment environment}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS in the deployment environment}
+      DJANGO_BEHIND_HTTPS_PROXY: "true"
     restart: unless-stopped
-    env_file: ./dev.env
-    ports:
-      - "80:8000"
     volumes:
-      - static:/app/django_config/static
+      - database:/var/lib/chponskiy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  proxy:
+    build:
+      context: .
+      target: proxy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in the deployment environment}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
 
 volumes:
-  static:
+  database:
+  caddy-data:
+  caddy-config:
