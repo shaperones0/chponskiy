@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Study Japanese and Mandarin vocabulary, play timed quizzes, and review words you miss.">
+    <title>Chponskiy! — Vocabulary</title>
+    <link rel="icon" href="./assets/img/favicon.ico">
+    <link rel="stylesheet" href="./style.css">
+    <script defer src="./vendor/pixi.min.js"></script>
+    <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <div id="backdrop" aria-hidden="true"></div>
+    <header class="topbar">
+        <div class="shell topbar-inner">
+            <a class="brand" href="#vocabulary"><img src="./assets/img/favicon_flat.svg" alt="" width="28" height="28">Chponskiy!</a>
+            <nav aria-label="Main navigation">
+                <a href="#vocabulary" data-nav="vocabulary" aria-current="page">Vocabulary</a>
+                <a href="#play" data-nav="play">Play</a>
+                <a href="#review" data-nav="review">Review <span id="nav-count" hidden></span></a>
+            </nav>
+            <button type="button" class="sound-toggle" id="sound" aria-label="Sound" aria-pressed="false">Sound off</button>
+        </div>
+    </header>
+
+    <main class="shell" id="content" tabindex="-1">
+        <noscript><p class="panel">Enable JavaScript to search vocabulary and play the game.</p></noscript>
+        <p id="storage-message" class="panel" role="status" hidden></p>
+        <section id="vocabulary" data-view aria-labelledby="vocabulary-title">
+            <div class="hero">
+                <div>
+                    <p class="languages"><span lang="ja">日本語</span><span lang="zh-Hans">普通话</span></p>
+                    <h1 id="vocabulary-title" tabindex="-1">Vocabulary</h1>
+                    <p>Explore Japanese and Mandarin words, then put them to the test.</p>
+                </div>
+                <a class="action hero-action" href="#play">Play a round <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="study-layout">
+                <div>
+                    <section class="panel word-panel" aria-labelledby="word-title">
+                        <div class="panel-heading">
+                            <div><p class="eyebrow" id="word-level"></p><h2 id="word-title">Loading vocabulary…</h2></div>
+                            <button class="action quiet" type="button" id="save-word" aria-pressed="false" disabled>Save word</button>
+                        </div>
+                        <div class="translations" id="translations"></div>
+                        <a class="mobile-context" href="#examples-title">Find example sentences ↓</a>
+                    </section>
+                    <section class="panel glossary-panel" aria-labelledby="glossary-title">
+                        <div class="panel-heading"><h2 id="glossary-title">Word bank</h2><p id="glossary-status" class="hint" role="status"></p></div>
+                        <div class="fields">
+                            <label>Search vocabulary<input type="search" id="glossary-search" placeholder="Word or reading" autocomplete="off"></label>
+                            <label>Level<select id="glossary-level"><option value="">All levels</option></select></label>
+                        </div>
+                        <ul id="glossary-list" class="word-list"></ul>
+                    </section>
+                </div>
+                <aside class="panel examples-panel" aria-labelledby="examples-title">
+                    <h2 id="examples-title" tabindex="-1">In context</h2>
+                    <p class="hint">Find real sentences and reveal their English translations.</p>
+                    <form id="examples-form" novalidate>
+                        <label for="example-term">Look up a word</label>
+                        <input type="search" id="example-term" name="term" autocomplete="off" value="水" aria-describedby="example-status">
+                        <label for="example-language">Language</label>
+                        <div class="example-actions">
+                            <select id="example-language" name="language"><option value="jpn">Japanese</option><option value="cmn">Mandarin</option></select>
+                            <button class="action" type="submit">Find examples</button>
+                        </div>
+                    </form>
+                    <p id="example-status" class="hint" role="status"></p>
+                    <button class="action quiet" id="retry-examples" type="button" hidden>Retry</button>
+                    <div id="examples"></div>
+                </aside>
+            </div>
+        </section>
+
+        <section id="play" data-view aria-labelledby="play-title" hidden>
+            <div class="hero play-hero"><div><h1 id="play-title" tabindex="-1">Play</h1><p>Match the vocabulary before the music runs out.</p></div></div>
+            <div id="mode-picker" class="mode-grid"></div>
+            <div id="round" class="panel round" hidden>
+                <div class="round-toolbar"><span id="round-mode"></span><span id="round-time"></span><span id="round-score"></span></div>
+                <p id="round-direction" class="eyebrow"></p>
+                <h2 id="question" tabindex="-1"></h2>
+                <div id="answers" class="answers"></div>
+                <p id="answer-feedback" class="hint" role="status"></p>
+                <button id="end-round" class="action quiet" type="button">End round</button>
+            </div>
+            <div id="round-result" class="panel round-result" hidden>
+                <h2 id="result-title" tabindex="-1">Round complete</h2>
+                <p id="result-score"></p><p id="result-detail" class="hint"></p>
+                <div class="result-actions"><button id="play-again" class="action" type="button">Play again</button><button id="pick-mode" class="action quiet" type="button">Pick a mode</button><a class="action quiet" href="#review">Review words</a></div>
+            </div>
+            <p id="play-status" role="status" class="hint"></p>
+        </section>
+
+        <section id="review" data-view aria-labelledby="review-title" hidden>
+            <div class="hero"><div><h1 id="review-title" tabindex="-1">Review</h1><p>Revisit saved and missed words and track your personal bests.</p></div></div>
+            <div class="study-layout">
+                <section class="panel" aria-labelledby="review-words-title">
+                    <div class="panel-heading"><h2 id="review-words-title">Your words</h2><p id="review-status" class="hint" role="status"></p></div>
+                    <ul id="review-words" class="review-list"></ul>
+                </section>
+                <section class="panel" aria-labelledby="bests-title"><h2 id="bests-title">Personal bests</h2><dl id="personal-bests" class="score-list"></dl></section>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
