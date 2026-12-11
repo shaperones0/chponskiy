@@ -9,8 +9,13 @@ async function shader(name) {
 }
 
 export async function startBackdrop(container) {
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    if (!globalThis.PIXI || reducedMotion.matches) return;
+    if (document.readyState !== 'complete') {
+        await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+    }
+    if (!globalThis.PIXI) {
+        console.warn('The background shader could not start because PixiJS did not load.');
+        return;
+    }
 
     const { Application, Filter, GlProgram, Sprite, Texture } = globalThis.PIXI;
     const app = new Application();
@@ -32,14 +37,9 @@ export async function startBackdrop(container) {
         app.stage.filters = [filter];
         app.ticker.add(ticker => { filter.resources.timeUniforms.uniforms.uTime += 0.04 * ticker.deltaTime; });
         container.append(app.canvas);
-        let visible = true;
-        function updateAnimation() {
-            if (visible && !reducedMotion.matches) app.start();
-            else app.stop();
-        }
-        reducedMotion.addEventListener('change', updateAnimation);
-        return isVisible => { visible = isVisible; updateAnimation(); };
-    } catch {
+        return visible => { if (visible) app.start(); else app.stop(); };
+    } catch (error) {
+        console.warn('The background shader could not start.', error);
         if (app.renderer) app.destroy(true, { children: true });
     }
 }

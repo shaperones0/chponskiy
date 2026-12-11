@@ -12,7 +12,10 @@
 </head>
 <body>
     <div id="backdrop" aria-hidden="true"></div>
-    <div id="overlays" aria-hidden="true"></div>
+    <div id="overlays">
+        <div id="level-transition" aria-hidden="true"></div>
+        <p id="level-loading" class="m-0 fs-5" role="status" hidden>Loading sentences…</p>
+    </div>
     <div id="mount">
         <div id="app">
             <nav id="header" aria-label="Main navigation">
@@ -48,16 +51,13 @@
                 </section>
 
                 <section id="play-view" class="h-100 d-flex align-items-center py-4" aria-label="Game" hidden>
-                    <div class="form-game bg-white w-100 m-auto rounded text-center">
-                        <div class="d-flex justify-content-between small mb-3"><span id="direction"></span><span id="round-time" role="timer"></span></div>
+                    <div class="form-game bg-white w-100 m-auto rounded text-center position-relative">
+                        <button id="end-round" type="button" class="btn-close position-absolute top-0 end-0 m-2" aria-label="End round"></button>
                         <h1 id="question" class="mb-4" tabindex="-1"></h1>
                         <div class="container"><div id="answers" class="row row-cols-2"></div></div>
-                        <p id="answer-feedback" class="small mt-3 mb-1" role="status"></p>
-                        <a id="round-source" class="small text-body-secondary" href="https://tatoeba.org/">Tatoeba sentence</a>
-                        <div class="mt-2">
-                            <button id="end-round" type="button" class="btn btn-sm btn-outline-dark">End round</button>
-                            <button id="play-again" type="button" class="btn btn-sm btn-outline-dark" hidden>Play again</button>
-                            <button id="back-to-levels" type="button" class="btn btn-sm btn-outline-dark" hidden>Pick a level</button>
+                        <div id="round-actions" class="mt-2" hidden>
+                            <button id="play-again" type="button" class="btn btn-sm btn-outline-dark">Play again</button>
+                            <button id="back-to-levels" type="button" class="btn btn-sm btn-outline-dark">Pick a level</button>
                         </div>
                     </div>
                 </section>
