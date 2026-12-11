@@ -35,3 +35,4 @@ Example sentences, game prompts, and translations come from Tatoeba. Search and 
 In the repository's **Settings → Pages**, select **GitHub Actions** as the source. Run **Publish frontend to GitHub Pages** manually from **Actions** on the frontend branch. The workflow builds and uploads dist/. Its relative asset URLs support the project repository path.
 
 See [Testing](TESTING.md) for the recorded browser scenarios.
+
