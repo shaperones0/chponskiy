@@ -1,168 +1,217 @@
-import { formLabels, formLanguages } from './glossary.js';
-import { makeQuestion, modes, pointsForAnswer } from './quiz.js';
+import { findSentences, languages, selectedLanguages, sentenceLink } from './examples.js';
+import { canPlay, makeQuestion, modes, pointsForAnswer } from './quiz.js';
 
 const byId = id => document.getElementById(id);
 
-export function setupPlay({ storage, audio, onWordsChanged }) {
-    const picker = byId('mode-picker');
-    const round = byId('round');
-    const result = byId('round-result');
-    const feedback = byId('answer-feedback');
+export function setupPlay({ storage, audio, showGame, onReviewChange }) {
+    const buttons = [...document.querySelectorAll('#level-view button[data-mode]')];
+    const retry = byId('retry-game');
+    const status = byId('game-status');
+    const overlay = byId('overlays');
     const questionText = byId('question');
     const answers = byId('answers');
-    const status = byId('play-status');
-    let words = [];
-    let state;
-    let lastMode;
+    const feedback = byId('answer-feedback');
+    const source = byId('round-source');
+    const end = byId('end-round');
+    const again = byId('play-again');
+    const back = byId('back-to-levels');
+    let generation = 0;
     let timer;
+    let transition;
+    let lastMode;
+    let state;
 
-    function stop() {
+    function announce(message, canRetry = false) {
+        status.textContent = message;
+        status.hidden = !message;
+        retry.hidden = !canRetry;
+    }
+
+    function cancel() {
+        generation++;
+        clearTimeout(transition);
         clearInterval(timer);
         audio.stop();
         state = undefined;
+        overlay.replaceChildren();
+        buttons.forEach(button => { button.disabled = false; });
+        announce('');
+        showGame();
     }
 
-    function reset() {
-        stop();
-        round.hidden = true;
-        result.hidden = true;
-        picker.hidden = false;
-        status.textContent = '';
+    async function deck(language, count) {
+        try {
+            const pairs = await findSentences(language);
+            if (canPlay(pairs, count)) {
+                storage.rememberDeck(language, pairs);
+                return { language, pairs };
+            }
+        } catch (error) {
+            if (!canPlay(storage.decks[language], count)) throw error;
+        }
+        const cached = storage.decks[language];
+        return { language, pairs: canPlay(cached, count) ? cached : [] };
     }
 
-    function nextQuestion() {
-        const question = makeQuestion(words, state.mode, state.question?.word.id);
+    function renderQuestion(question) {
         state.question = question;
         state.fails = 0;
         state.questionStart = performance.now();
-        questionText.textContent = question.word[question.from];
-        questionText.lang = formLanguages[question.from];
-        byId('round-direction').textContent = `${formLabels[question.from]} → ${formLabels[question.to]}`;
 
-        const buttons = question.choices.map(choice => {
+        const { name, tag } = languages[question.language];
+        byId('direction').textContent = question.fromEnglish ? 'English → ' + name : name + ' → English';
+        questionText.textContent = question.prompt.text;
+        questionText.lang = question.fromEnglish ? 'en' : tag;
+        source.href = sentenceLink(question.prompt);
+        const author = question.prompt.owner ? ' · ' + question.prompt.owner : '';
+        const license = question.prompt.license ? ' · ' + question.prompt.license : '';
+        source.textContent = 'Tatoeba' + author + license;
+        source.hidden = false;
+        answers.replaceChildren(...question.options.map(text => {
+            const column = document.createElement('div');
+            column.className = 'col';
             const button = document.createElement('button');
+            button.className = 'btn btn-lg btn-outline-dark w-100 h-100';
             button.type = 'button';
-            button.className = 'answer';
-            button.textContent = choice;
-            button.lang = formLanguages[question.to];
-            button.addEventListener('click', () => answer(button, choice));
-            return button;
-        });
-        answers.replaceChildren(...buttons);
+            button.lang = question.fromEnglish ? tag : 'en';
+            button.textContent = text;
+            button.addEventListener('click', () => answer(button, text));
+            column.append(button);
+            return column;
+        }));
         questionText.focus({ preventScroll: true });
     }
 
-    function answer(button, choice) {
+    function answer(button, text) {
         if (!state) return;
         if (state.end && performance.now() >= state.end) {
             finish(true);
             return;
         }
-        if (choice !== state.question.correct) {
-            audio.effect('fail');
-            button.disabled = true;
+        if (text !== state.question.correct) {
             state.fails++;
-            const { id } = state.question.word;
-            state.misses.add(id);
-            if (!Object.hasOwn(storage.review, id)) {
-                storage.setWord(id, 'missed');
-                onWordsChanged();
-            }
+            button.disabled = true;
+            button.classList.replace('btn-outline-dark', 'btn-danger');
+            audio.effect('fail');
+            storage.addSentence(state.question.pair, 'missed');
+            onReviewChange();
             feedback.textContent = 'Try another answer.';
             answers.querySelector('button:not(:disabled)')?.focus();
             return;
         }
-        audio.effect('success1');
-        const previous = Math.floor(state.score / 1000);
+
+        const thousands = Math.floor(state.score / 1000);
         state.score += pointsForAnswer(state.fails, performance.now() - state.questionStart);
-        state.correct++;
-        if (Math.floor(state.score / 1000) > previous) audio.effect('1up');
-        byId('round-score').textContent = `${Math.floor(state.score)} pts`;
+        audio.effect('success1');
+        if (Math.floor(state.score / 1000) > thousands) audio.effect('1up');
+        const next = makeQuestion(state.decks, lastMode, state.question.pair.source.id);
         feedback.textContent = 'Correct.';
-        nextQuestion();
+        if (next) renderQuestion(next);
+        else finish(false);
     }
 
     function tick() {
-        if (!state) return;
         const remaining = Math.max(0, Math.ceil((state.end - performance.now()) / 1000));
         if (remaining === 0) {
             finish(true);
             return;
         }
-        const clock = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+        const clock = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
         const time = byId('round-time');
         if (time.textContent !== clock) time.textContent = clock;
     }
 
     function finish(completed) {
         if (!state) return;
-        const { score, correct, misses, mode } = state;
-        stop();
-        if (completed) audio.effect('clear');
-        const points = Math.floor(score);
-        const newBest = completed && storage.setBest(lastMode, points);
-        round.hidden = true;
-        result.hidden = false;
-        result.dataset.mode = lastMode;
-        const title = byId('result-title');
-        title.textContent = completed ? `${mode.name} complete` : `${mode.name} ended`;
-        byId('result-score').textContent = `${points} pts`;
-        byId('result-detail').textContent = `${correct} correct · ${misses.size} to review${newBest ? ' · New personal best' : ''}`;
-        title.focus();
+        clearInterval(timer);
+        const score = Math.floor(state.score);
+        state = undefined;
+        audio.stop();
+        if (completed) {
+            storage.recordScore(lastMode, score);
+            audio.effect('clear');
+        }
+        questionText.lang = 'en';
+        questionText.textContent = 'Score: ' + score;
+        feedback.textContent = completed ? 'Saved to your leaderboard.' : '';
+        byId('round-time').textContent = '';
+        byId('direction').textContent = modes[lastMode].name;
+        source.hidden = true;
+        answers.replaceChildren();
+        end.hidden = true;
+        again.hidden = false;
+        back.hidden = false;
+        questionText.focus();
     }
 
-    function start(id) {
-        const mode = modes[id];
-        reset();
-        lastMode = id;
-        state = { mode, score: 0, correct: 0, misses: new Set(), end: null };
-        picker.hidden = true;
-        round.hidden = false;
-        round.dataset.mode = id;
-        byId('round-mode').textContent = mode.name;
-        byId('round-score').textContent = '0 pts';
-        byId('round-time').textContent = mode.duration ? '' : 'Untimed';
-        feedback.textContent = '';
-        try {
-            nextQuestion();
-        } catch (error) {
-            reset();
-            status.textContent = error.message;
+    function enter(decks, question, mode, point) {
+        function beginRound() {
+            overlay.replaceChildren();
+            showGame(lastMode);
+            end.hidden = false;
+            again.hidden = true;
+            back.hidden = true;
+            feedback.textContent = '';
+            state = { decks, score: 0, end: mode.duration ? performance.now() + mode.duration : null };
+            renderQuestion(question);
+            audio.start();
+            if (mode.duration) {
+                tick();
+                timer = setInterval(tick, 200);
+            } else byId('round-time').textContent = 'Untimed';
+        }
+
+        if (!point || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            beginRound();
             return;
         }
-        audio.effect('enter');
-        audio.start(mode.track);
-        if (mode.duration) {
-            state.end = performance.now() + mode.duration;
-            timer = setInterval(tick, 200);
-            tick();
-        }
-        round.scrollIntoView({ block: 'nearest' });
+        const circle = document.createElement('div');
+        circle.className = 'circle';
+        circle.style.left = point.x + 'px';
+        circle.style.top = point.y + 'px';
+        circle.style.backgroundColor = mode.color;
+        overlay.append(circle);
+        transition = setTimeout(beginRound, 500);
     }
 
-    for (const [id, mode] of Object.entries(modes)) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'panel mode-card';
-        button.dataset.mode = id;
-        button.disabled = true;
-        const heading = document.createElement('strong');
-        heading.textContent = mode.name;
-        const description = document.createElement('span');
-        description.className = 'hint';
-        description.textContent = mode.caption;
-        button.append(heading, description);
-        button.addEventListener('click', () => start(id));
-        picker.append(button);
+    async function start(id, event) {
+        cancel();
+        const token = generation;
+        const mode = modes[id];
+        lastMode = id;
+        const point = event.detail ? { x: event.clientX, y: event.clientY } : null;
+        buttons.forEach(button => { button.disabled = true; });
+        announce('Loading sentences…');
+        audio.effect('enter');
+        audio.prepare(mode.track);
+
+        const decks = await Promise.allSettled(selectedLanguages(storage.language).map(language => deck(language, mode.count)));
+        if (token !== generation) return;
+        const usable = Object.fromEntries(decks.flatMap(result =>
+            result.status === 'fulfilled' && result.value.pairs.length
+                ? [[result.value.language, result.value.pairs]] : []
+        ));
+        const question = makeQuestion(usable, id);
+        if (!question) {
+            audio.stop();
+            buttons.forEach(button => { button.disabled = false; });
+            announce(decks.some(result => result.status === 'rejected')
+                ? 'Could not load sentences from Tatoeba. Try again.'
+                : 'Not enough sentence translations for this level. Try again.', true);
+            retry.focus();
+            return;
+        }
+        announce('');
+        enter(usable, question, mode, point);
     }
-    byId('end-round').addEventListener('click', () => finish(false));
-    byId('play-again').addEventListener('click', () => start(lastMode));
-    byId('pick-mode').addEventListener('click', () => { reset(); picker.querySelector('button').focus(); });
-    return {
-        reset,
-        setWords(entries) {
-            words = entries;
-            for (const button of picker.querySelectorAll('button')) button.disabled = !entries.length;
-        },
-    };
+
+    buttons.forEach(button => button.addEventListener('click', event => start(button.dataset.mode, event)));
+    retry.addEventListener('click', event => start(lastMode, event));
+    again.addEventListener('click', event => start(lastMode, event));
+    end.addEventListener('click', () => finish(false));
+    back.addEventListener('click', () => {
+        cancel();
+        byId('btn-' + lastMode).focus();
+    });
+    return { cancel };
 }

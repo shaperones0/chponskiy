@@ -32,7 +32,13 @@ export async function startBackdrop(container) {
         app.stage.filters = [filter];
         app.ticker.add(ticker => { filter.resources.timeUniforms.uniforms.uTime += 0.04 * ticker.deltaTime; });
         container.append(app.canvas);
-        reducedMotion.addEventListener('change', event => { if (event.matches) app.stop(); else app.start(); });
+        let visible = true;
+        function updateAnimation() {
+            if (visible && !reducedMotion.matches) app.start();
+            else app.stop();
+        }
+        reducedMotion.addEventListener('change', updateAnimation);
+        return isVisible => { visible = isVisible; updateAnimation(); };
     } catch {
         if (app.renderer) app.destroy(true, { children: true });
     }
@@ -66,11 +72,17 @@ export function createAudio(initialMute) {
             if (music) music.muted = value;
             if (muted) for (const sound of clips.values()) if (sound !== music) sound.pause();
         },
-        start(track) {
+        prepare(track) {
             stop();
             music = clip(`mus${track}.ogg`, track < 3 ? 0.5 : 0.7);
-            music.muted = muted;
+            music.muted = true;
             music.loop = true;
+            music.play().catch(() => {});
+        },
+        start() {
+            if (!music) return;
+            music.currentTime = 0;
+            music.muted = muted;
             music.play().catch(() => {});
         },
         stop,

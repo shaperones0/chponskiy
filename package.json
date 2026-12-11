@@ -10,7 +10,6 @@
   },
   "devDependencies": {
     "bootstrap": "^5.3.9",
-    "csv-parse": "^7.0.3",
     "pixi.js": "^8.23.0",
     "sass": "^1.109.0",
     "serve": "^14.2.8"

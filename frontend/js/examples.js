@@ -1,46 +1,90 @@
-export const lookupLanguages = { jpn: 'ja', cmn: 'zh-Hans' };
+export const languages = {
+    jpn: { name: 'Japanese', tag: 'ja' },
+    cmn: { name: 'Mandarin', tag: 'zh' },
+};
+
 const endpoint = 'https://api.tatoeba.org/v1/sentences';
-const recentLookups = new Map();
+const recent = new Map();
+
+export function selectedLanguages(language) {
+    return Object.hasOwn(languages, language) ? [language] : Object.keys(languages);
+}
+
+export function validLanguage(language) {
+    return language === 'both' || Object.hasOwn(languages, language);
+}
+
+export function sentenceLink(sentence) {
+    return 'https://tatoeba.org/en/sentences/show/' + sentence.id;
+}
 
 export function validateLookup(term, language) {
-    if (!Object.hasOwn(lookupLanguages, language)) return 'Choose Japanese or Mandarin.';
-    if (!term.trim()) return 'Enter a Japanese or Mandarin word.';
+    if (!validLanguage(language)) return 'Choose a language.';
+    if (!term.trim()) return 'Enter a word or phrase to search.';
     if ([...term.trim()].length > 60) return 'Use 60 characters or fewer.';
     return '';
 }
 
-function usableSentence(sentence) {
-    return sentence && Number.isSafeInteger(sentence.id) && sentence.id > 0
-        && typeof sentence.text === 'string' && sentence.text.trim() && !sentence.is_unapproved;
+function validSentence(item) {
+    return item && Number.isSafeInteger(item.id) && item.id > 0
+        && typeof item.text === 'string' && item.text.trim() && item.text.length <= 240
+        && !item.is_unapproved;
 }
 
-async function fetchExamples(term, language) {
+export function validPair(pair) {
+    return pair && Object.hasOwn(languages, pair.language) && validSentence(pair.source)
+        && Array.isArray(pair.translations) && pair.translations.length > 0
+        && pair.translations.every(validSentence);
+}
+
+function sentenceData({ id, text, owner, license }) {
+    return {
+        id,
+        text: text.trim(),
+        owner: typeof owner === 'string' ? owner.slice(0, 60) : '',
+        license: typeof license === 'string' ? license.slice(0, 60) : '',
+    };
+}
+
+async function requestSentences(language, term) {
     const query = new URLSearchParams({
-        lang: language, q: term, sort: 'relevance', limit: '5', showtrans: 'matching',
-        'trans:lang': 'eng', 'trans:is_direct': 'yes', is_unapproved: 'no',
+        lang: language,
+        sort: term ? 'relevance' : 'random',
+        limit: term ? '10' : '50',
+        showtrans: 'matching',
+        'trans:lang': 'eng',
+        'trans:is_direct': 'yes',
+        is_unapproved: 'no',
     });
-    const response = await fetch(`${endpoint}?${query}`, { signal: AbortSignal.timeout(10000) });
-    if (!response.ok) throw new Error(`Tatoeba returned ${response.status}`);
+    if (term) query.set('q', term);
+    const response = await fetch(endpoint + '?' + query, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error('Tatoeba is unavailable.');
     const { data } = await response.json();
-    if (!Array.isArray(data)) throw new Error('Unexpected sentence data');
+    if (!Array.isArray(data)) throw new Error('Tatoeba returned unexpected data.');
 
-    return data.filter(usableSentence).flatMap(sentence => {
-        const translation = Array.isArray(sentence.translations)
-            && sentence.translations.find(item => usableSentence(item) && item.lang === 'eng' && item.is_direct);
-        return translation ? [{ sentence, translation }] : [];
+    return data.filter(item => validSentence(item) && item.lang === language).flatMap(item => {
+        const translations = Array.isArray(item.translations) ? item.translations.filter(translation =>
+            validSentence(translation) && translation.lang === 'eng' && translation.is_direct
+            && translation.text.trim().split(/\s+/).length >= 2
+        ).map(sentenceData) : [];
+        return translations.length ? [{ language, source: sentenceData(item), translations }] : [];
     });
 }
 
-export function findExamples(term, language) {
-    const word = term.trim().normalize('NFC');
-    const key = `${language}:${word}`;
-    if (recentLookups.has(key)) return recentLookups.get(key);
+export function findSentences(language, term = '') {
+    const query = term.trim().normalize('NFC');
+    const key = language + ':' + query;
+    if (recent.has(key)) return recent.get(key);
 
-    const request = fetchExamples(word, language).catch(error => {
-        if (recentLookups.get(key) === request) recentLookups.delete(key);
+    const request = requestSentences(language, query).then(pairs => {
+        // An undersized game request should be retried on the next play.
+        if (!query && pairs.length < 8 && recent.get(key) === request) recent.delete(key);
+        return pairs;
+    }).catch(error => {
+        if (recent.get(key) === request) recent.delete(key);
         throw error;
     });
-    if (recentLookups.size >= 32) recentLookups.delete(recentLookups.keys().next().value);
-    recentLookups.set(key, request);
+    if (recent.size >= 24) recent.delete(recent.keys().next().value);
+    recent.set(key, request);
     return request;
 }
