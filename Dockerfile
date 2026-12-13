@@ -23,7 +23,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     DJANGO_DATABASE_PATH=/var/lib/chponskiy/db/db.sqlite3
 WORKDIR /app
 RUN groupadd --gid 10001 app \
-    && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+    && useradd --uid 10001 --gid app --create-home --shell /usr/sbin/nologin app \
     && install -d -o app -g app -m 0750 /var/lib/chponskiy/db
 COPY --from=python-deps /opt/venv /opt/venv
 COPY manage.py glossary_init.csv ./
