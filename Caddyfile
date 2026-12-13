@@ -1,4 +1,6 @@
 {$SITE_ADDRESS} {
+	tls internal
+
 	encode zstd gzip
 
 	handle_path /static/* {
