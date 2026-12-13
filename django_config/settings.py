@@ -2,11 +2,15 @@
 
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class ChponskiySettings(BaseSettings):
     """Read and validate environment settings. See .env.example for Compose."""
+    model_config = SettingsConfigDict(
+        extra='ignore'
+    )
+
     project_name: str = "Chponskiy!"
     project_description: str = "Learn Japanese by cards!"
 
