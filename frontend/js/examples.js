@@ -77,7 +77,7 @@ export function findSentences(language, term = '') {
     if (recent.has(key)) return recent.get(key);
 
     const request = requestSentences(language, query).then(pairs => {
-        // An undersized game request should be retried on the next play.
+        //retry on next play if undersized
         if (!query && pairs.length < 8 && recent.get(key) === request) recent.delete(key);
         return pairs;
     }).catch(error => {
